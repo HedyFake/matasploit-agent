@@ -29,7 +29,7 @@
   - **Hashcat**: `hashcat -m <mode> -a 0 hashes.txt rockyou.txt`
 - Mitigasi: hashing kuat (bcrypt/argon2), salt, kebijakan sandi, MFA, kunci akun.
 
-## Eksploitasi web & OWASP Top 10 (Bab 29)
+## Eksploitasi web &  Top 10 (Bab 29)
 
 - Kategori: Injection (SQLi, command), Broken Access Control, XSS, SSRF,
   Insecure Deserialization, Security Misconfiguration, Vulnerable Components,
@@ -38,7 +38,7 @@
   tomcat_mgr_login), exploit `multi/http/*`.
 - Padukan dengan Burp Suite & sqlmap (lihat bawah).
 
-## Serangan Active Directory di lab (Bab 30)
+## Serangan Active Directory (Bab 30)
 
 - Konsep (lab GOAD/Metasploitable3): enumerasi domain, Kerberoasting,
   AS-REP roasting, pass-the-hash, DCSync, abuse ACL.
