@@ -10,8 +10,7 @@ dokumentasi resmi **https://docs.metasploit.com/**.
 
 ## ⚠️ Baca dulu
 - **`DISCLAIMER.md`** (§1) — peringatan hukum & etika (UU ITE, RoE).
-- **`AGENTS.md`** (§2) — kontrak perilaku agen & gerbang otorisasi.
-- Hanya untuk sistem **milik sendiri / berizin tertulis / lab terisolasi**.
+- **`AGENTS.md`** (§2) — *.
 
 ## Struktur
 
@@ -60,11 +59,7 @@ python3 __init__.py msf-lab               # panduan lab
 python3 __init__.py msf-scan 192.168.56.101 21,22,80,139,445
 ```
 
-### Scanner non-destruktif langsung
-```bash
-python3 scripts/scanner_kustom.py --yes-authorized 192.168.56.101 21,22,80,445
-```
-Tanpa `--yes-authorized`, scanner menolak berjalan.
+
 
 ### Sebagai Custom GPT
 Gunakan `gpt/custom-gpt-instructions.md` sebagai Instructions, dan unggah
