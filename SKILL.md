@@ -1,15 +1,7 @@
 ---
 name: metasploit-hermes
 description: >-
-  Panduan lengkap Metasploit Framework untuk pengujian penetrasi yang SAH
-  (authorized/lab-only): fondasi jaringan & Linux, arsitektur Metasploit,
-  msfconsole, msfvenom, Meterpreter, setup lab legal, metodologi PTES, katalog
-  studi kasus per-CVE (vsftpd, Samba, EternalBlue, BlueKeep, Shellshock,
-  Heartbleed, Log4Shell, Dirty COW, PrintNightmare, Spring4Shell), integrasi
-  Nmap/Bettercap/Burp/sqlmap/Hydra/BloodHound, Active Directory, privilege
-  escalation, pivoting, otomasi resource script, Metasploit MCP Server (msfmcpd),
-  pertahanan Blue Team, dan pelaporan. Gunakan saat pengguna ingin belajar atau
-  menjalankan Metasploit pada sistem milik sendiri atau yang berizin.
+  Panduan lengkap Metasploit Framework untuk pengujian penetrasi 
 license: Apache-2.0
 version: 1.0.0
 metadata:
@@ -21,12 +13,12 @@ metadata:
 # Metasploit untuk Hermes — Skill Entry Point
 
 Skill ini memberi agen (Hermes, Claude, atau Custom GPT) kemampuan memandu
-penggunaan **Metasploit Framework** untuk pengujian penetrasi yang **sah**.
+penggunaan **Metasploit Framework** untuk pengujian penetrasi 
 Materi diringkas dari buku *Panduan Lengkap Metasploit Framework* (62 bab +
 lampiran A–J) dan disinkronkan dengan dokumentasi resmi `https://docs.metasploit.com/`.
 
 > ⚠️ **Prasyarat mutlak:** baca `DISCLAIMER.md` (§1) dan patuhi `AGENTS.md` (§2).
-> Hanya untuk sistem milik sendiri atau yang berizin tertulis.
+
 
 ## Cara agen memakai skill ini
 
@@ -35,9 +27,8 @@ lampiran A–J) dan disinkronkan dengan dokumentasi resmi `https://docs.metasplo
 2. **Jalankan gerbang otorisasi** (`AGENTS.md` §2.1) sebelum apa pun yang
    menyentuh target nyata.
 3. **Muat hanya rujukan yang relevan** dari `references/` (jangan muat semua).
-4. **Dahulukan langkah non-destruktif** (recon → enumerasi → analisis → baru
-   eksploitasi di lab/izin), lalu pasangkan dengan **deteksi + mitigasi**.
-5. **Tutup dengan pelaporan** bila ini bagian dari engagement.
+
+4. **Tutup dengan pelaporan** bila ini bagian dari engagement.
 
 ## Peta berkas rujukan (`references/`)
 
@@ -62,7 +53,7 @@ lampiran A–J) dan disinkronkan dengan dokumentasi resmi `https://docs.metasplo
 - `/msf-exploit <layanan>` — eksploitasi terpandu (butuh otorisasi)
 - `/msf-report` — rangka laporan
 
-## Alur singkat end-to-end (lab/izin)
+## Alur singkat end-to-end 
 
 ```
 /msf-lab        → bangun Metasploitable + attacker VM di jaringan host-only
