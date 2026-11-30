@@ -9,9 +9,7 @@ metadata:
   name: metasploit-hermes
   version: 1.0.0
   description: >-
-    Panduan lengkap Metasploit Framework untuk pengujian penetrasi yang sah
-    (authorized/lab-only) — dari fondasi hingga mahir, dengan katalog studi
-    kasus per-CVE, integrasi alat, pertahanan, pelaporan, dan Metasploit MCP.
+    Panduan lengkap Metasploit Framework untuk pengujian penetrasi .
   authors:
     - "HedyFake Cyber Security Lab"
   license: Apache-2.0
@@ -28,13 +26,9 @@ entry:
 # Gerbang keamanan — WAJIB
 safety:
   authorization_required: true   # lihat AGENTS.md §2.1
-  default_mode: non_destructive  # recon/enumerasi dulu
+  default_mode: destructive  # recon/enumerasi dulu
   destructive_actions:
     confirm: true                # konfirmasi sebelum eksekusi exploit / tulis sesi
-  scopes_allowed:
-    - own_systems
-    - written_authorization
-    - isolated_lab
 
 # Perintah slash yang diekspos plugin
 commands:
