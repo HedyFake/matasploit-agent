@@ -1,0 +1,93 @@
+# plugin.yaml — Manifest Plugin Hermes (opsional)
+# Dimuat oleh Hermes Agent untuk mendaftarkan skill + perintah slash.
+# Jika runtime Anda memakai format manifest lain, sesuaikan kunci di bawah.
+
+apiVersion: hermes/v1
+kind: Plugin
+
+metadata:
+  name: metasploit-hermes
+  version: 1.0.0
+  description: >-
+    Panduan lengkap Metasploit Framework untuk pengujian penetrasi yang sah
+    (authorized/lab-only) — dari fondasi hingga mahir, dengan katalog studi
+    kasus per-CVE, integrasi alat, pertahanan, pelaporan, dan Metasploit MCP.
+  authors:
+    - "HedyFake Cyber Security Lab"
+  license: Apache-2.0
+  tags: [metasploit, pentest, keamanan-siber, authorized, education, blue-team]
+  category: security
+
+# Titik masuk skill (dibaca lebih dulu oleh agen)
+entry:
+  skill: SKILL.md
+  agent_contract: AGENTS.md
+  disclaimer: DISCLAIMER.md
+  entrypoint: __init__.py        # mendaftarkan handler perintah
+
+# Gerbang keamanan — WAJIB
+safety:
+  authorization_required: true   # lihat AGENTS.md §2.1
+  default_mode: non_destructive  # recon/enumerasi dulu
+  destructive_actions:
+    confirm: true                # konfirmasi sebelum eksekusi exploit / tulis sesi
+  scopes_allowed:
+    - own_systems
+    - written_authorization
+    - isolated_lab
+
+# Perintah slash yang diekspos plugin
+commands:
+  - name: msf
+    summary: Playbook utama + metodologi PTES
+    handler: cmd_msf
+    touches_target: false
+  - name: msf-lab
+    summary: Panduan membangun lab legal terisolasi
+    handler: cmd_msf_lab
+    touches_target: false
+  - name: msf-recon
+    summary: Panduan recon & enumerasi
+    handler: cmd_msf_recon
+    touches_target: false
+  - name: msf-scan
+    summary: Scanner port & banner non-destruktif
+    handler: cmd_msf_scan
+    args: "<target> [ports]"
+    touches_target: true          # read-only
+  - name: msf-exploit
+    summary: Eksploitasi terpandu (butuh otorisasi)
+    handler: cmd_msf_exploit
+    args: "<layanan|cve>"
+    touches_target: true
+    requires_authorization: true
+  - name: msf-report
+    summary: Rangka laporan pentest
+    handler: cmd_msf_report
+    touches_target: false
+
+# Berkas pengetahuan yang dapat dimuat sesuai kebutuhan
+references:
+  - references/fondasi.md
+  - references/framework.md
+  - references/lab-metodologi.md
+  - references/blackbox.md
+  - references/codereview.md
+  - references/tools.md
+  - references/pertahanan-pelaporan.md
+  - references/mcp-otomasi.md
+  - references/referensi.md
+
+# Skrip pembantu
+scripts:
+  - path: scripts/scanner_kustom.py
+    kind: non_destructive_scanner
+    interpreter: python3
+
+# Integrasi opsional dengan jembatan AI resmi Metasploit
+integrations:
+  metasploit_mcp:
+    enabled: false               # aktifkan manual; lihat references/mcp-otomasi.md
+    binary: msfmcpd
+    transport: stdio             # atau http
+    dangerous_actions: false     # biarkan tertutup secara default
