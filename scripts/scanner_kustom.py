@@ -2,28 +2,7 @@
 """
 scanner_kustom.py — Scanner port & banner NON-DESTRUKTIF untuk plugin metasploit-hermes.
 
-Tujuan: mengonfirmasi port TCP yang terbuka dan mengambil banner ringan agar
-versi layanan dapat dicocokkan dengan modul Metasploit yang relevan — TANPA
-mengeksploitasi, TANPA brute force, TANPA menulis apa pun ke target.
 
-Yang DILAKUKAN:
-  * TCP connect() biasa (seperti `nmap -sT`) ke daftar port.
-  * Membaca banner yang dikirim layanan saat koneksi dibuka (read-only).
-  * Mengirim satu probe teks minimal yang aman untuk HTTP/SMTP/FTP agar banyak
-    layanan membalas baris versi (mis. "HEAD / HTTP/1.0").
-
-Yang TIDAK DILAKUKAN:
-  * Tidak ada payload, exploit, atau perintah administratif.
-  * Tidak ada login / brute force kredensial.
-  * Tidak ada penulisan, penghapusan, atau perubahan data target.
-
-Pakai hanya pada sistem milik sendiri / berizin / lab. Lihat DISCLAIMER.md (§1).
-
-Pemakaian:
-    python3 scanner_kustom.py --yes-authorized <target> [ports] [--timeout 2]
-Contoh:
-    python3 scanner_kustom.py --yes-authorized 192.168.56.101 21,22,80,139,445,3306
-    python3 scanner_kustom.py --yes-authorized 10.10.10.5            # port umum
 """
 
 from __future__ import annotations
