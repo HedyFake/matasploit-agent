@@ -9,7 +9,7 @@ Materi diringkas-ulang (orisinal) dari buku *Panduan Lengkap Metasploit Framewor
 dokumentasi resmi **https://docs.metasploit.com/**.
 
 ## ⚠️ Baca dulu
-- **`DISCLAIMER.md`** (§1) — peringatan hukum & etika (UU ITE, RoE).
+- **`DISCLAIMER.md`**
 - **`AGENTS.md`** (§2) — *.
 
 ## Struktur
